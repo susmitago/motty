@@ -112,3 +112,27 @@ echo "-rw-r--r-- 1 root root    5 2026-12-06 11:00 notes.txt"
 }
 
 var errAny = errors.New("any error")
+
+// Android's shared storage folders are setgid, so the group's "s" is the usual
+// one on a phone.
+func TestDeviceListingSpecialBits(t *testing.T) {
+	const rwx = os.ModeDir | 0o777
+	for _, test := range []struct {
+		text string
+		want os.FileMode
+	}{
+		{"drwsrwxrwx", rwx | os.ModeSetuid},
+		{"drwxrwsrwx", rwx | os.ModeSetgid},
+		{"drwxrwxrwt", rwx | os.ModeSticky},
+		{"drwxrws---", os.ModeDir | os.ModeSetgid | 0o770},
+		{"-rwSr--r--", os.ModeSetuid | 0o644},
+		{"-rw-r-Sr--", os.ModeSetgid | 0o644},
+		{"drwxr-xr-T", os.ModeDir | os.ModeSticky | 0o754},
+		{"-rwsr-sr-t", os.ModeSetuid | os.ModeSetgid | os.ModeSticky | 0o755},
+	} {
+		infos := parseDeviceListing([]byte(test.text + " 2 root sdcard_rw 4096 2026-12-06 11:00 Download\n"))
+		if len(infos) != 1 || infos[0].Mode() != test.want {
+			t.Errorf("%s was read as %v, want mode %v", test.text, infos, test.want)
+		}
+	}
+}

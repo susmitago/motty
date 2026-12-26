@@ -525,18 +525,27 @@ func parseDeviceMode(text string) (os.FileMode, bool) {
 		switch char {
 		case 'r', 'w', 'x':
 			mode |= bit
-		case 's':
-			mode |= bit | os.ModeSetuid
-		case 'S':
-			mode |= os.ModeSetuid
-		case 't':
-			mode |= bit | os.ModeSticky
-		case 'T':
-			mode |= os.ModeSticky
+		case 's', 't':
+			mode |= bit | specialDeviceMode(index)
+		case 'S', 'T':
+			mode |= specialDeviceMode(index)
 		case '-':
 		default:
 			return 0, false
 		}
 	}
 	return mode, true
+}
+
+// specialDeviceMode names the special bit a permission letter stands for: an
+// "s" in the owner's column is setuid and in the group's setgid, which Android
+// sets on every shared storage folder.
+func specialDeviceMode(index int) os.FileMode {
+	switch index {
+	case 2:
+		return os.ModeSetuid
+	case 5:
+		return os.ModeSetgid
+	}
+	return os.ModeSticky
 }
